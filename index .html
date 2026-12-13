@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CHAN BLOOM ANALYTICS v2.0.2</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --panel-bg: #131b2e;
+            --panel-border: #1f3152;
+            --accent-cyan: #00f0ff;
+            --accent-green: #00ff99;
+            --text-main: #e2e8f0;
+            --text-muted: #94a3b8;
+            --danger: #ff3366;
+            --font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: var(--font-family);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        header {
+            background: linear-gradient(135deg, #131b2e, #0b0f19);
+            border-bottom: 2px solid var(--panel-border);
+            padding: 1rem 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+        .logo-area h1 {
+            font-size: 1.25rem;
+            letter-spacing: 1px;
+            color: var(--accent-cyan);
+            text-transform: uppercase;
+            display: inline-block;
+        }
+        .logo-area span {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            background: rgba(0, 240, 255, 0.1);
+            padding: 2px 6px;
+            border-radius: 4px;
+            border: 1px solid rgba(0, 240, 255, 0.3);
+            margin-left: 8px;
+        }
+        .sync-badge {
+            font-size: 0.75rem;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: rgba(0, 255, 153, 0.1);
+            border: 1px solid var(--accent-green);
+            color: var(--accent-green);
+            max-width: 100%;
+            word-break: break-all;
+        }
+        .sync-badge.syncing { border-color: var(--accent-cyan); color: var(--accent-cyan); }
+        .sync-badge.error { border-color: var(--danger); color: var(--danger); background: rgba(255, 51, 102, 0.1); }
+        nav {
+            display: flex;
+            gap: 0.5rem;
+            background: var(--panel-bg);
+            padding: 0.5rem 1rem;
+            border-bottom: 1px solid var(--panel-border);
+            overflow-x: auto;
+        }
+        .nav-btn {
+            background: transparent;
+            border: 1px solid var(--panel-border);
+            color: var(--text-muted);
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            white-space: nowrap;
+            transition: all 0.2s;
+        }
+        .nav-btn:hover { border-color: var(--accent-cyan); color: var(--text-main); }
+        .nav-btn.active {
+            background: rgba(0, 240, 255, 0.15);
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+            box-shadow: 0 0 10px rgba(0, 240, 255, 0.2);
+        }
+        main { flex: 1; padding: 1.5rem; max-width: 1200px; margin: 0 auto; width: 100%; }
+        .view-section { display: none; }
+        .view-section.active { display: block; }
+        .card {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+        }
+        .card h2 { font-size: 1.1rem; color: var(--accent-cyan); margin-bottom: 1rem; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+        @media (max-width: 768px) { .grid-2 { grid-template-columns: 1fr; } }
+        .form-group { margin-bottom: 1rem; }
+        label { display: block; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.3rem; }
+        input, select {
+            width: 100%;
+            background: #0b0f19;
+            border: 1px solid var(--panel-border);
+            color: var(--text-main);
+            padding: 0.75rem;
+            border-radius: 4px;
+            font-size: 1rem;
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 5px rgba(0, 240, 255, 0.3);
+        }
+        input:disabled { opacity: 0.6; cursor: not-allowed; background: #111827; }
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.8rem;
+            color: var(--accent-green);
+            cursor: pointer;
+            margin-top: 0.4rem;
+        }
+        .checkbox-label input { width: auto; cursor: pointer; }
+        .btn {
+            background: linear-gradient(135deg, #00f0ff, #0099ff);
+            color: #0b0f19;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            font-weight: bold;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: opacity 0.2s;
+        }
+        .btn:hover { opacity: 0.9; }
+        .btn-secondary { background: transparent; border: 1px solid var(--panel-border); color: var(--text-main); }
+        .btn-secondary:hover { border-color: var(--accent-cyan); }
+        .btn-danger { background: rgba(255, 51, 102, 0.15); border: 1px solid var(--danger); color: var(--danger); }
+        .btn-danger:hover { background: var(--danger); color: #fff; }
+        .btn-sm { padding: 0.3rem 0.6rem; font-size: 0.75rem; }
+        .mini-calendar { background: #0b0f19; border: 1px solid var(--panel-border); border-radius: 6px; padding: 1rem; }
+        .cal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+        .cal-header button { background: var(--panel-bg); border: 1px solid var(--panel-border); color: var(--text-main); padding: 0.25rem 0.75rem; border-radius: 4px; cursor: pointer; }
+        .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+        .cal-weekday { font-size: 0.75rem; color: var(--text-muted); padding: 4px 0; }
+        .cal-day {
+            background: #131b2e;
+            border: 1px solid var(--panel-border);
+            border-radius: 4px;
+            padding: 6px 2px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            min-height: 48px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .cal-day:hover { border-color: var(--accent-cyan); }
+        .cal-day.selected { background: rgba(0, 240, 255, 0.2); border-color: var(--accent-cyan); color: var(--accent-cyan); font-weight: bold; }
+        .cal-day-steps { font-size: 0.65rem; color: var(--accent-green); margin-top: 2px; line-height: 1; }
+        .cal-day.empty { background: transparent; border: none; cursor: default; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+        .stat-box { background: var(--panel-bg); border: 1px solid var(--panel-border); padding: 1rem; border-radius: 6px; border-left: 3px solid var(--accent-cyan); }
+        .stat-box.green { border-left-color: var(--accent-green); }
+        .stat-label { font-size: 0.75rem; color: var(--text-muted); }
+        .stat-value { font-size: 1.6rem; font-weight: bold; margin-top: 0.25rem; }
+        .analysis-box { background: rgba(0, 240, 255, 0.05); border-left: 3px solid var(--accent-green); padding: 1rem; border-radius: 4px; line-height: 1.6; }
+        .table-wrapper { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+        th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid var(--panel-border); white-space: nowrap; }
+        th { color: var(--accent-cyan); background: rgba(11, 15, 25, 0.5); }
+        .btn-group { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1rem; }
+        .calc-settings { background: rgba(0, 255, 153, 0.05); border: 1px solid rgba(0, 255, 153, 0.2); padding: 0.75rem; border-radius: 4px; margin-top: 0.5rem; }
+        .error-alert {
+            display: none;
+            background: rgba(255, 51, 102, 0.15);
+            border: 1px solid var(--danger);
+            color: #ff99b3;
+            padding: 1rem;
+            border-radius: 6px;
+            margin-bottom: 1.5rem;
+            font-size: 0.85rem;
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="logo-area">
+            <h1>CHAN BLOOM ANALYTICS</h1>
+            <span>v2.0.2 Cloud Sync</span>
+        </div>
+        <div id="sync-status" class="sync-badge">● 待機中</div>
+    </header>
+    <nav>
+        <button class="nav-btn active" data-target="dashboard">ダッシュボード</button>
+        <button class="nav-btn" data-target="record">記録・編集</button>
+        <button class="nav-btn" data-target="analytics">活動分析</button>
+        <button class="nav-btn" data-target="history">記録一覧</button>
+        <button class="nav-btn" data-target="data">データ管理</button>
+    </nav>
+    <main>
+        <div id="global-error-box" class="error-alert"></div>
+
+        <section id="dashboard" class="view-section active">
+            <div class="stats-grid">
+                <div class="stat-box"><div class="stat-label">総歩数 (累計)</div><div class="stat-value" id="stat-total-steps">0</div></div>
+                <div class="stat-box green"><div class="stat-label">総花植え (累計)</div><div class="stat-value" id="stat-total-flowers">0</div></div>
+                <div class="stat-box"><div class="stat-label">総コイン獲得</div><div class="stat-value" id="stat-total-coins">0</div></div>
+                <div class="stat-box green"><div class="stat-label">キノコ討伐数</div><div class="stat-value" id="stat-total-mushrooms">0</div></div>
+            </div>
+            <div class="card">
+                <h2>ルールベース分析コメント</h2>
+                <div class="analysis-box" id="dashboard-comment">データを読み込み中です...</div>
+            </div>
+        </section>
+
+        <section id="record" class="view-section">
+            <div class="grid-2">
+                <div class="card">
+                    <h2>日付選択カレンダー</h2>
+                    <div class="mini-calendar">
+                        <div class="cal-header">
+                            <button type="button" id="btn-prev-month">&lt; 前月</button>
+                            <strong id="cal-month-title">2026年 12月</strong>
+                            <button type="button" id="btn-next-month">翌月 &gt;</button>
+                        </div>
+                        <div class="cal-grid">
+                            <div class="cal-weekday">日</div><div class="cal-weekday">月</div><div class="cal-weekday">火</div>
+                            <div class="cal-weekday">水</div><div class="cal-weekday">木</div><div class="cal-weekday">金</div><div class="cal-weekday">土</div>
+                        </div>
+                        <div class="cal-grid" id="cal-days-container" style="margin-top:4px;"></div>
+                        <div style="margin-top:1rem; display:flex; justify-content:space-between; align-items:center; font-size:0.85rem;">
+                            <span>選択日: <strong id="selected-date-display" style="color:var(--accent-cyan);">--</strong></span>
+                            <button type="button" class="btn btn-secondary btn-sm" id="btn-select-today">今日を選択</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2>新規・更新記録フォーム</h2>
+                    <form id="activity-form">
+                        <div class="form-group"><label for="input-date">日付</label><input type="date" id="input-date" required></div>
+                        <div class="form-group"><label for="input-steps">歩数</label><input type="number" id="input-steps" min="0" value="0"></div>
+                        <div class="form-group"><label for="input-flowers">花植え数</label><input type="number" id="input-flowers" min="0" value="0"></div>
+                        <div class="form-group"><label for="input-coins">コイン獲得</label><input type="number" id="input-coins" min="0" value="0"></div>
+                        <div class="form-group"><label for="input-mushrooms">キノコ討伐数</label><input type="number" id="input-mushrooms" min="0" value="0"></div>
+                        <div class="form-group">
+                            <label for="input-petals">花びら使用量</label>
+                            <input type="number" id="input-petals" min="0" value="0">
+                            <label class="checkbox-label"><input type="checkbox" id="input-auto-petals"> 花びら自動計算モード</label>
+                            <div id="calc-settings-box" class="calc-settings" style="display:none;">
+                                <label for="select-calc-mode">自動計算の基準（花植え数に対する比率）</label>
+                                <select id="select-calc-mode">
+                                    <option value="equal">花植え数と同数 (1:1)</option>
+                                    <option value="half">花植え数の半分 (0.5倍)</option>
+                                    <option value="double">花植え数の2倍 (2倍)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="btn-group">
+                            <button type="submit" class="btn">クラウドに保存</button>
+                            <button type="button" class="btn btn-secondary" id="btn-reset-form">クリア</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <section id="analytics" class="view-section">
+            <div class="card">
+                <h2>活動詳細分析</h2>
+                <div id="analytics-content" style="color:var(--text-muted);">記録データがありません。</div>
+            </div>
+        </section>
+
+        <section id="history" class="view-section">
+            <div class="card">
+                <h2>記録一覧・編集</h2>
+                <div class="table-wrapper">
+                    <table>
+                        <thead><tr><th>日付</th><th>歩数</th><th>花植え</th><th>コイン</th><th>キノコ</th><th>花びら</th><th>操作</th></tr></thead>
+                        <tbody id="history-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="data" class="view-section">
+            <div class="card">
+                <h2>クラウド手動同期</h2>
+                <p style="font-size:0.85rem; color:var(--text-muted);">通常は自動同期されますが、最新データを手動で再取得したい場合に使用します。</p>
+                <div class="btn-group"><button type="button" class="btn" id="btn-force-sync">Supabaseから最新データを再取得</button></div>
+            </div>
+            <div class="card">
+                <h2>Googleスプレッドシート連携 (TSVコピー)</h2>
+                <p style="font-size:0.85rem; color:var(--text-muted);">Googleスプレッドシートにワンタッチで貼り付けられる形式（TSV）でクリップボードにコピーできます。</p>
+                <div class="btn-group"><button type="button" class="btn btn-secondary" id="btn-copy-sheet">スプレッドシート用データをコピー</button></div>
+            </div>
+            <div class="card">
+                <h2>JSONバックアップ・復元（一括アップロード対応）</h2>
+                <p style="font-size:0.85rem; color:var(--text-muted);">v1.0.0のJSONファイルをインポートすると、そのままSupabaseクラウドへ一括アップロードされます。</p>
+                <div class="btn-group">
+                    <button type="button" class="btn btn-secondary" id="btn-export-json">JSONエクスポート</button>
+                    <label class="btn btn-secondary" style="margin:0; cursor:pointer; display:inline-block;">JSONインポート<input type="file" id="input-import-json" accept=".json" style="display:none;"></label>
+                </div>
+            </div>
+            <div class="card" style="border-color: rgba(255,51,102,0.4);">
+                <h2 style="color:var(--danger);">危険な操作</h2>
+                <p style="font-size:0.85rem; color:var(--text-muted);">クラウドおよびローカルのすべての記録データを削除します。この操作は取り消せません。</p>
+                <div class="btn-group"><button type="button" class="btn btn-danger" id="btn-clear-all">全データを削除</button></div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const SUPABASE_URL = 'https://pvbqauqxsbdjatejrqai.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_STYperrAd1D54p0z-Vo_mg_OWHfqmuT';
+
+        const STORAGE_KEY = 'chan_bloom_records_v051';
+        let supabaseClient = null;
+        let records = {};
+        let currentYear = new Date().getFullYear();
+        let currentMonth = new Date().getMonth();
+        let selectedDateStr = formatDateStr(new Date());
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            if (SUPABASE_URL.startsWith('http') && window.supabase) {
+                supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+            } else {
+                updateSyncStatus('error', '● 接続初期化エラー');
+            }
+            setupEventListeners();
+            loadLocalCache();
+            refreshAllViews();
+            setSelectedDate(selectedDateStr);
+            await syncFromSupabase();
+        });
+
+        function showErrorAlert(msg) {
+            const box = document.getElementById('global-error-box');
+            box.style.display = 'block';
+            box.innerHTML = '<strong>⚠ クラウド同期のエラー詳細:</strong><br>' + msg;
+        }
+
+        function hideErrorAlert() {
+            const box = document.getElementById('global-error-box');
+            box.style.display = 'none';
+        }
+
+        function updateSyncStatus(state, text) {
+            const el = document.getElementById('sync-status');
+            el.className = 'sync-badge';
+            if (state === 'syncing') el.classList.add('syncing');
+            if (state === 'error') el.classList.add('error');
+            el.textContent = text;
+        }
+
+        async function syncFromSupabase() {
+            if (!supabaseClient) return;
+            updateSyncStatus('syncing', '↻ クラウド同期中...');
+            try {
+                const { data, error } = await supabaseClient.from('bloom_records').select('*');
+                if (error) throw error;
+                const cloudRecords = {};
+                data.forEach(row => {
+                    cloudRecords[row.date] = {
+                        steps: Number(row.steps) || 0,
+                        flowers: Number(row.flowers) || 0,
+                        coins: Number(row.coins) || 0,
+                        mushrooms: Number(row.mushrooms) || 0,
+                        petals: Number(row.petals) || 0
+                    };
+                });
+                records = cloudRecords;
+                saveLocalCache();
+                refreshAllViews();
+                setSelectedDate(selectedDateStr);
+                hideErrorAlert();
+                updateSyncStatus('ok', '● クラウド同期完了');
+            } catch (err) {
+                console.error(err);
+                const detail = err.message || JSON.stringify(err);
+                updateSyncStatus('error', '● 同期エラー');
+                showErrorAlert(detail + '<br><span style="color:#e2e8f0;">※ローカルファイル（file://）から直接開いている場合、ブラウザの制限で通信がブロックされることがあります。GitHub Pagesにアップロードして確認してください。</span>');
+            }
+        }
+
+        async function upsertToSupabase(dateStr, recordObj) {
+            if (!supabaseClient) return;
+            updateSyncStatus('syncing', '↻ 保存中...');
+            try {
+                const { error } = await supabaseClient.from('bloom_records').upsert({
+                    date: dateStr,
+                    steps: recordObj.steps,
+                    flowers: recordObj.flowers,
+                    coins: recordObj.coins,
+                    mushrooms: recordObj.mushrooms,
+                    petals: recordObj.petals
+                }, { onConflict: 'date' });
+                if (error) throw error;
+                hideErrorAlert();
+                updateSyncStatus('ok', '● クラウド保存完了');
+            } catch (err) {
+                console.error(err);
+                const detail = err.message || JSON.stringify(err);
+                updateSyncStatus('error', '● 保存エラー');
+                showErrorAlert('保存エラー: ' + detail);
+            }
+        }
+
+        async function deleteFromSupabase(dateStr) {
+            if (!supabaseClient) return;
+            updateSyncStatus('syncing', '↻ 削除中...');
+            try {
+                const { error } = await supabaseClient.from('bloom_records').delete().eq('date', dateStr);
+                if (error) throw error;
+                hideErrorAlert();
+                updateSyncStatus('ok', '● クラウド同期完了');
+            } catch (err) {
+                console.error(err);
+                const detail = err.message || JSON.stringify(err);
+                updateSyncStatus('error', '● 削除エラー');
+                showErrorAlert('削除エラー: ' + detail);
+            }
+        }
+
+        function setupEventListeners() {
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.addEventListener('click', () => switchTab(btn.getAttribute('data-target')));
+            });
+            document.getElementById('btn-prev-month').addEventListener('click', () => changeMonth(-1));
+            document.getElementById('btn-next-month').addEventListener('click', () => changeMonth(1));
+            document.getElementById('btn-select-today').addEventListener('click', selectToday);
+            document.getElementById('input-date').addEventListener('change', (e) => {
+                if (e.target.value) setSelectedDate(e.target.value);
+            });
+            document.getElementById('activity-form').addEventListener('submit', saveRecord);
+            document.getElementById('btn-reset-form').addEventListener('click', () => setSelectedDate(selectedDateStr));
+
+            const autoCheckbox = document.getElementById('input-auto-petals');
+            const calcSettingsBox = document.getElementById('calc-settings-box');
+            const flowersInput = document.getElementById('input-flowers');
+            const petalsInput = document.getElementById('input-petals');
+            const calcModeSelect = document.getElementById('select-calc-mode');
+
+            autoCheckbox.addEventListener('change', () => {
+                petalsInput.disabled = autoCheckbox.checked;
+                calcSettingsBox.style.display = autoCheckbox.checked ? 'block' : 'none';
+                if (autoCheckbox.checked) updateAutoPetals();
+            });
+            flowersInput.addEventListener('input', () => { if (autoCheckbox.checked) updateAutoPetals(); });
+            calcModeSelect.addEventListener('change', () => { if (autoCheckbox.checked) updateAutoPetals(); });
+
+            document.getElementById('btn-force-sync').addEventListener('click', syncFromSupabase);
+            document.getElementById('btn-copy-sheet').addEventListener('click', copyForSpreadsheet);
+            document.getElementById('btn-export-json').addEventListener('click', exportJSON);
+            document.getElementById('input-import-json').addEventListener('change', importJSON);
+            document.getElementById('btn-clear-all').addEventListener('click', clearAllData);
+        }
+
+        function updateAutoPetals() {
+            const flowers = parseInt(document.getElementById('input-flowers').value, 10) || 0;
+            const mode = document.getElementById('select-calc-mode').value;
+            let calculated = flowers;
+            if (mode === 'half') calculated = Math.round(flowers * 0.5);
+            else if (mode === 'double') calculated = flowers * 2;
+            document.getElementById('input-petals').value = calculated;
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(el => el.classList.toggle('active', el.getAttribute('data-target') === tabId));
+            const target = document.getElementById(tabId);
+            if (target) target.classList.add('active');
+            refreshAllViews();
+        }
+
+        function loadLocalCache() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) { try { records = JSON.parse(saved); } catch (e) { records = {}; } }
+        }
+
+        function saveLocalCache() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+        }
+
+        function refreshAllViews() {
+            initCalendar();
+            updateDashboard();
+            updateAnalytics();
+            updateHistoryTable();
+        }
+
+        function formatDateStr(date) {
+            return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+        }
+
+        function initCalendar() {
+            document.getElementById('cal-month-title').textContent = `${currentYear}年 ${currentMonth + 1}月`;
+            const container = document.getElementById('cal-days-container');
+            container.innerHTML = '';
+            const firstDayIndex = new Date(currentYear, currentMonth, 1).getDay();
+            const lastDay = new Date(currentYear, currentMonth + 1, 0).getDate();
+
+            for (let i = 0; i < firstDayIndex; i++) {
+                const empty = document.createElement('div');
+                empty.className = 'cal-day empty';
+                container.appendChild(empty);
+            }
+            for (let day = 1; day <= lastDay; day++) {
+                const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const cell = document.createElement('div');
+                cell.className = 'cal-day' + (dateStr === selectedDateStr ? ' selected' : '');
+                let html = `<span>${day}</span>`;
+                if (records[dateStr]) {
+                    const s = records[dateStr].steps || 0;
+                    html += `<span class="cal-day-steps">${s >= 1000 ? (s / 1000).toFixed(1) + 'k' : s}</span>`;
+                }
+                cell.innerHTML = html;
+                cell.addEventListener('click', () => setSelectedDate(dateStr));
+                container.appendChild(cell);
+            }
+        }
+
+        function changeMonth(dir) {
+            currentMonth += dir;
+            if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+            else if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+            initCalendar();
+        }
+
+        function selectToday() {
+            const now = new Date();
+            currentYear = now.getFullYear();
+            currentMonth = now.getMonth();
+            setSelectedDate(formatDateStr(now));
+        }
+
+        function setSelectedDate(dateStr) {
+            selectedDateStr = dateStr;
+            document.getElementById('selected-date-display').textContent = dateStr;
+            document.getElementById('input-date').value = dateStr;
+            const r = records[dateStr] || { steps: 0, flowers: 0, coins: 0, mushrooms: 0, petals: 0 };
+            document.getElementById('input-steps').value = r.steps || 0;
+            document.getElementById('input-flowers').value = r.flowers || 0;
+            document.getElementById('input-coins').value = r.coins || 0;
+            document.getElementById('input-mushrooms').value = r.mushrooms || 0;
+            document.getElementById('input-petals').value = r.petals || 0;
+            if (document.getElementById('input-auto-petals').checked) updateAutoPetals();
+            initCalendar();
+        }
+
+        async function saveRecord(e) {
+            e.preventDefault();
+            const dateStr = document.getElementById('input-date').value;
+            if (!dateStr) return;
+            const recordObj = {
+                steps: parseInt(document.getElementById('input-steps').value, 10) || 0,
+                flowers: parseInt(document.getElementById('input-flowers').value, 10) || 0,
+                coins: parseInt(document.getElementById('input-coins').value, 10) || 0,
+                mushrooms: parseInt(document.getElementById('input-mushrooms').value, 10) || 0,
+                petals: parseInt(document.getElementById('input-petals').value, 10) || 0
+            };
+            records[dateStr] = recordObj;
+            saveLocalCache();
+            refreshAllViews();
+            await upsertToSupabase(dateStr, recordObj);
+        }
+
+        function updateDashboard() {
+            const keys = Object.keys(records);
+            let tSteps = 0, tFlowers = 0, tCoins = 0, tMush = 0;
+            keys.forEach(k => {
+                tSteps += records[k].steps || 0;
+                tFlowers += records[k].flowers || 0;
+                tCoins += records[k].coins || 0;
+                tMush += records[k].mushrooms || 0;
+            });
+            document.getElementById('stat-total-steps').textContent = tSteps.toLocaleString();
+            document.getElementById('stat-total-flowers').textContent = tFlowers.toLocaleString();
+            document.getElementById('stat-total-coins').textContent = tCoins.toLocaleString();
+            document.getElementById('stat-total-mushrooms').textContent = tMush.toLocaleString();
+
+            const commentEl = document.getElementById('dashboard-comment');
+            if (keys.length === 0) {
+                commentEl.textContent = 'データが蓄積されると、ここに活動傾向やアドバイスが表示されます。';
+                return;
+            }
+            const avgSteps = Math.round(tSteps / keys.length);
+            const avgFlowers = Math.round(tFlowers / keys.length);
+            let msg = `現在 ${keys.length} 日分のデータがクラウドに同期されています。1日平均 ${avgSteps.toLocaleString()} 歩・${avgFlowers.toLocaleString()} 本の花植えを記録しています。`;
+            msg += avgSteps >= 10000 ? ' 毎日1万歩ペースの素晴らしい活動量です！' : ' 安定したペースです。次は1日1万歩を目指してみましょう！';
+            commentEl.textContent = msg;
+        }
+
+        function updateAnalytics() {
+            const container = document.getElementById('analytics-content');
+            const keys = Object.keys(records).sort();
+            if (keys.length === 0) { container.innerHTML = '記録データがありません。'; return; }
+            let maxS = 0, maxSD = '-', maxF = 0, maxFD = '-', tPetals = 0, tFlowers = 0;
+            keys.forEach(d => {
+                const r = records[d];
+                if ((r.steps || 0) > maxS) { maxS = r.steps; maxSD = d; }
+                if ((r.flowers || 0) > maxF) { maxF = r.flowers; maxFD = d; }
+                tPetals += r.petals || 0;
+                tFlowers += r.flowers || 0;
+            });
+            const eff = tPetals > 0 ? (tFlowers / tPetals).toFixed(2) : '0.00';
+            container.innerHTML = `<div class="stats-grid">
+                <div class="stat-box"><div class="stat-label">自己ベスト歩数 (${maxSD})</div><div class="stat-value">${maxS.toLocaleString()} 歩</div></div>
+                <div class="stat-box green"><div class="stat-label">自己ベスト花植え (${maxFD})</div><div class="stat-value">${maxF.toLocaleString()} 本</div></div>
+                <div class="stat-box"><div class="stat-label">花びら1枚あたりの効率</div><div class="stat-value">${eff} 本/枚</div></div>
+            </div>`;
+        }
+
+        function updateHistoryTable() {
+            const tbody = document.getElementById('history-tbody');
+            tbody.innerHTML = '';
+            const keys = Object.keys(records).sort().reverse();
+            if (keys.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">記録がありません</td></tr>';
+                return;
+            }
+            keys.forEach(d => {
+                const r = records[d];
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${d}</td><td>${(r.steps||0).toLocaleString()}</td><td>${(r.flowers||0).toLocaleString()}</td><td>${(r.coins||0).toLocaleString()}</td><td>${(r.mushrooms||0).toLocaleString()}</td><td>${(r.petals||0).toLocaleString()}</td>
+                    <td>
+                        <button type="button" class="btn btn-secondary btn-sm btn-edit" data-date="${d}">編集</button>
+                        <button type="button" class="btn btn-danger btn-sm btn-del" data-date="${d}">削除</button>
+                    </td>`;
+                tbody.appendChild(tr);
+            });
+            tbody.querySelectorAll('.btn-edit').forEach(b => b.addEventListener('click', () => { setSelectedDate(b.dataset.date); switchTab('record'); }));
+            tbody.querySelectorAll('.btn-del').forEach(b => b.addEventListener('click', async () => {
+                const d = b.dataset.date;
+                if (confirm(`${d} の記録を削除しますか？`)) {
+                    delete records[d]; saveLocalCache(); refreshAllViews(); await deleteFromSupabase(d);
+                }
+            }));
+        }
+
+        function copyForSpreadsheet() {
+            const dates = Object.keys(records).sort();
+            if (dates.length === 0) return alert('データがありません。');
+            let tsv = "日付\t歩数\t花植え数\tコイン獲得\tキノコ討伐数\t花びら使用量\n";
+            dates.forEach(d => { const r = records[d]; tsv += `${d}\t${r.steps||0}\t${r.flowers||0}\t${r.coins||0}\t${r.mushrooms||0}\t${r.petals||0}\n`; });
+            navigator.clipboard.writeText(tsv).then(() => alert('スプレッドシート用データをコピーしました！'));
+        }
+
+        function exportJSON() {
+            const blob = new Blob([JSON.stringify(records, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `chan_bloom_backup_${formatDateStr(new Date())}.json`;
+            a.click();
+        }
+
+        async function importJSON(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (ev) => {
+                try {
+                    const imported = JSON.parse(ev.target.result);
+                    records = { ...records, ...imported };
+                    saveLocalCache(); refreshAllViews();
+                    if (supabaseClient) {
+                        updateSyncStatus('syncing', '↻ 一括アップロード中...');
+                        const rows = Object.keys(imported).map(d => ({
+                            date: d, steps: Number(imported[d].steps)||0, flowers: Number(imported[d].flowers)||0,
+                            coins: Number(imported[d].coins)||0, mushrooms: Number(imported[d].mushrooms)||0, petals: Number(imported[d].petals)||0
+                        }));
+                        const { error } = await supabaseClient.from('bloom_records').upsert(rows, { onConflict: 'date' });
+                        if (error) throw error;
+                        updateSyncStatus('ok', '● 一括クラウド同期完了');
+                    }
+                    alert('インポートとクラウドアップロードが完了しました！');
+                } catch (err) {
+                    const detail = err.message || JSON.stringify(err);
+                    showErrorAlert('インポートエラー: ' + detail);
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        async function clearAllData() {
+            if (!confirm('本当に全データを削除しますか？（クラウド上のデータも消去されます）')) return;
+            const targetDates = Object.keys(records);
+            records = {}; saveLocalCache(); refreshAllViews();
+            if (supabaseClient) {
+                updateSyncStatus('syncing', '↻ 全削除中...');
+                try {
+                    const { error } = targetDates.length > 0
+                        ? await supabaseClient.from('bloom_records').delete().in('date', targetDates)
+                        : await supabaseClient.from('bloom_records').delete().not('date', 'is', null);
+                    if (error) throw error;
+                    hideErrorAlert();
+                    updateSyncStatus('ok', '● クラウド同期完了');
+                } catch (err) {
+                    console.error(err);
+                    const detail = err.message || JSON.stringify(err);
+                    updateSyncStatus('error', '● 削除エラー');
+                    showErrorAlert('全削除エラー: ' + detail);
+                }
+            }
+        }
+    </script>
+</body>
+</html>
