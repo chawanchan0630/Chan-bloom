@@ -3,8 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CHAN BLOOM ANALYTICS v2.0.3</title>
+    <title>CHAN BLOOM ANALYTICS v2.2.0</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         :root {
             --bg-color: #0b0f19;
@@ -79,11 +80,13 @@
             cursor: pointer;
             font-size: 0.85rem;
             white-space: nowrap;
+            transition: all 0.2s;
         }
         .nav-btn.active {
             background: rgba(0, 240, 255, 0.15);
             border-color: var(--accent-cyan);
             color: var(--accent-cyan);
+            box-shadow: 0 0 8px rgba(0, 240, 255, 0.2);
         }
         main { flex: 1; padding: 1.5rem; max-width: 1200px; margin: 0 auto; width: 100%; }
         .view-section { display: none; }
@@ -95,7 +98,16 @@
             padding: 1.5rem;
             margin-bottom: 1.5rem;
         }
-        .card h2 { font-size: 1.1rem; color: var(--accent-cyan); margin-bottom: 1rem; }
+        .card h2 {
+            font-size: 1.05rem;
+            color: var(--accent-cyan);
+            margin-bottom: 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
         .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
         @media (max-width: 768px) { .grid-2 { grid-template-columns: 1fr; } }
         .form-group { margin-bottom: 1rem; }
@@ -105,34 +117,102 @@
             background: #0b0f19;
             border: 1px solid var(--panel-border);
             color: var(--text-main);
-            padding: 0.75rem;
+            padding: 0.7rem;
             border-radius: 4px;
             font-size: 1rem;
         }
-        input:disabled { opacity: 0.6; background: #111827; }
+        input:focus, select:focus { outline: none; border-color: var(--accent-cyan); }
+        input:disabled { opacity: 0.65; background: #111827; color: var(--accent-green); }
         .checkbox-label {
             display: flex;
             align-items: center;
             gap: 0.5rem;
-            font-size: 0.8rem;
+            font-size: 0.85rem;
             color: var(--accent-green);
             cursor: pointer;
-            margin-top: 0.4rem;
+            margin-top: 0.5rem;
         }
         .checkbox-label input { width: auto; }
         .btn {
             background: linear-gradient(135deg, #00f0ff, #0099ff);
             color: #0b0f19;
             border: none;
-            padding: 0.75rem 1.5rem;
+            padding: 0.7rem 1.4rem;
             font-weight: bold;
             border-radius: 4px;
             cursor: pointer;
             font-size: 0.9rem;
         }
+        .btn:hover { opacity: 0.9; }
         .btn-secondary { background: transparent; border: 1px solid var(--panel-border); color: var(--text-main); }
+        .btn-secondary:hover { border-color: var(--accent-cyan); }
         .btn-danger { background: rgba(255, 51, 102, 0.15); border: 1px solid var(--danger); color: var(--danger); }
-        .btn-sm { padding: 0.3rem 0.6rem; font-size: 0.75rem; }
+        .btn-sm { padding: 0.35rem 0.75rem; font-size: 0.8rem; }
+
+        .filter-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            margin-bottom: 1.25rem;
+            background: var(--panel-bg);
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            border: 1px solid var(--panel-border);
+        }
+        .filter-btns { display: flex; gap: 0.4rem; }
+        .filter-btn {
+            background: #0b0f19;
+            border: 1px solid var(--panel-border);
+            color: var(--text-muted);
+            padding: 0.4rem 0.9rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.8rem;
+        }
+        .filter-btn.active {
+            background: rgba(0, 255, 153, 0.15);
+            border-color: var(--accent-green);
+            color: var(--accent-green);
+            font-weight: bold;
+        }
+
+        .goal-item { margin-bottom: 1.1rem; }
+        .goal-item:last-child { margin-bottom: 0; }
+        .goal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.85rem;
+            margin-bottom: 0.4rem;
+        }
+        .goal-bar-bg {
+            width: 100%;
+            height: 12px;
+            background: #0b0f19;
+            border-radius: 999px;
+            border: 1px solid var(--panel-border);
+            overflow: hidden;
+        }
+        .goal-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-green));
+            border-radius: 999px;
+            transition: width 0.4s ease;
+            box-shadow: 0 0 8px rgba(0, 240, 255, 0.4);
+        }
+        .goal-bar-fill.green {
+            background: linear-gradient(90deg, #00cc7a, var(--accent-green));
+            box-shadow: 0 0 8px rgba(0, 255, 153, 0.4);
+        }
+
+        .chart-container {
+            position: relative;
+            height: 280px;
+            width: 100%;
+        }
+
         .mini-calendar { background: #0b0f19; border: 1px solid var(--panel-border); border-radius: 6px; padding: 1rem; }
         .cal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
         .cal-header button { background: var(--panel-bg); border: 1px solid var(--panel-border); color: var(--text-main); padding: 0.25rem 0.75rem; border-radius: 4px; cursor: pointer; }
@@ -153,18 +233,49 @@
         .cal-day.selected { background: rgba(0, 240, 255, 0.2); border-color: var(--accent-cyan); color: var(--accent-cyan); font-weight: bold; }
         .cal-day-steps { font-size: 0.65rem; color: var(--accent-green); margin-top: 2px; }
         .cal-day.empty { background: transparent; border: none; cursor: default; }
-        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
         .stat-box { background: var(--panel-bg); border: 1px solid var(--panel-border); padding: 1rem; border-radius: 6px; border-left: 3px solid var(--accent-cyan); }
         .stat-box.green { border-left-color: var(--accent-green); }
         .stat-label { font-size: 0.75rem; color: var(--text-muted); }
-        .stat-value { font-size: 1.6rem; font-weight: bold; margin-top: 0.25rem; }
-        .analysis-box { background: rgba(0, 240, 255, 0.05); border-left: 3px solid var(--accent-green); padding: 1rem; border-radius: 4px; line-height: 1.6; }
+        .stat-value { font-size: 1.5rem; font-weight: bold; margin-top: 0.25rem; font-variant-numeric: tabular-nums; }
+        .analysis-box { background: rgba(0, 240, 255, 0.05); border-left: 3px solid var(--accent-green); padding: 1rem; border-radius: 4px; line-height: 1.6; font-size: 0.95rem; }
         .table-wrapper { overflow-x: auto; }
         table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
         th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid var(--panel-border); white-space: nowrap; }
         th { color: var(--accent-cyan); background: rgba(11, 15, 25, 0.5); }
         .btn-group { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1rem; }
-        .calc-settings { background: rgba(0, 255, 153, 0.05); border: 1px solid rgba(0, 255, 153, 0.2); padding: 0.75rem; border-radius: 4px; margin-top: 0.5rem; }
+
+        .calc-settings {
+            background: rgba(0, 255, 153, 0.05);
+            border: 1px solid rgba(0, 255, 153, 0.25);
+            padding: 0.85rem;
+            border-radius: 6px;
+            margin-top: 0.5rem;
+        }
+        .custom-rate-row {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-top: 0.6rem;
+            padding-top: 0.6rem;
+            border-top: 1px dashed rgba(0, 255, 153, 0.25);
+        }
+        .custom-rate-row input {
+            width: 110px;
+            padding: 0.45rem 0.6rem;
+            font-size: 0.95rem;
+            text-align: right;
+            border-color: var(--accent-green);
+        }
+        .learned-info {
+            margin-top: 0.5rem;
+            font-size: 0.78rem;
+            color: var(--accent-cyan);
+            background: rgba(0, 240, 255, 0.08);
+            padding: 0.4rem 0.6rem;
+            border-radius: 4px;
+        }
         #error-banner {
             display: none;
             background: rgba(255, 51, 102, 0.15);
@@ -174,7 +285,6 @@
             border-radius: 6px;
             margin-bottom: 1rem;
             font-size: 0.85rem;
-            line-height: 1.5;
         }
     </style>
 </head>
@@ -182,7 +292,7 @@
     <header>
         <div class="logo-area">
             <h1>CHAN BLOOM ANALYTICS</h1>
-            <span>v2.0.3 Cloud Sync</span>
+            <span>v2.2.0 Cloud Settings</span>
         </div>
         <div id="sync-status" class="sync-badge">● 接続中...</div>
     </header>
@@ -195,13 +305,73 @@
     </nav>
     <main>
         <div id="error-banner"></div>
+
         <section id="dashboard" class="view-section active">
-            <div class="stats-grid">
-                <div class="stat-box"><div class="stat-label">総歩数 (累計)</div><div class="stat-value" id="stat-total-steps">0</div></div>
-                <div class="stat-box green"><div class="stat-label">総花植え (累計)</div><div class="stat-value" id="stat-total-flowers">0</div></div>
-                <div class="stat-box"><div class="stat-label">総コイン獲得</div><div class="stat-value" id="stat-total-coins">0</div></div>
-                <div class="stat-box green"><div class="stat-label">キノコ討伐数</div><div class="stat-value" id="stat-total-mushrooms">0</div></div>
+            <div class="filter-bar">
+                <div style="font-size:0.85rem; color:var(--text-muted);">表示期間: <strong id="period-label" style="color:var(--accent-cyan);">今月</strong></div>
+                <div class="filter-btns">
+                    <button type="button" class="filter-btn active" data-period="this_month">今月</button>
+                    <button type="button" class="filter-btn" data-period="last_month">先月</button>
+                    <button type="button" class="filter-btn" data-period="all">全期間</button>
+                </div>
             </div>
+
+            <div class="stats-grid">
+                <div class="stat-box"><div class="stat-label" id="lbl-steps">歩数合計</div><div class="stat-value" id="stat-total-steps">0</div></div>
+                <div class="stat-box green"><div class="stat-label" id="lbl-flowers">花植え合計</div><div class="stat-value" id="stat-total-flowers">0</div></div>
+                <div class="stat-box"><div class="stat-label" id="lbl-coins">コイン獲得</div><div class="stat-value" id="stat-total-coins">0</div></div>
+                <div class="stat-box green"><div class="stat-label" id="lbl-mushrooms">キノコ討伐</div><div class="stat-value" id="stat-total-mushrooms">0</div></div>
+            </div>
+
+            <div class="card">
+                <h2>
+                    <span>ミッション目標進捗 <small style="font-size:0.7rem; color:var(--accent-green); font-weight:normal;">(☁ クラウド同期)</small></span>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-goal-edit">目標値を設定</button>
+                </h2>
+                <div id="goal-edit-box" style="display:none; background:#0b0f19; padding:1rem; border-radius:6px; border:1px solid var(--panel-border); margin-bottom:1rem;">
+                    <div class="grid-2">
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label for="input-goal-steps">1日の歩数目標（歩）</label>
+                            <input type="number" id="input-goal-steps" min="100" step="500" value="10000">
+                        </div>
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label for="input-goal-flowers">月間の花植え目標（本）</label>
+                            <input type="number" id="input-goal-flowers" min="100" step="1000" value="30000">
+                        </div>
+                    </div>
+                    <div style="margin-top:0.75rem; text-align:right;">
+                        <button type="button" class="btn btn-sm" id="btn-save-goals">目標をクラウドに保存</button>
+                    </div>
+                </div>
+
+                <div class="goal-item">
+                    <div class="goal-header">
+                        <span>本日の歩数達成率 (<span id="goal-today-steps-text">0 / 10,000 歩</span>)</span>
+                        <strong id="goal-today-steps-pct" style="color:var(--accent-cyan);">0%</strong>
+                    </div>
+                    <div class="goal-bar-bg">
+                        <div class="goal-bar-fill" id="goal-today-steps-bar" style="width:0%;"></div>
+                    </div>
+                </div>
+
+                <div class="goal-item">
+                    <div class="goal-header">
+                        <span>今月の花植え達成率 (<span id="goal-month-flowers-text">0 / 30,000 本</span>)</span>
+                        <strong id="goal-month-flowers-pct" style="color:var(--accent-green);">0%</strong>
+                    </div>
+                    <div class="goal-bar-bg">
+                        <div class="goal-bar-fill green" id="goal-month-flowers-bar" style="width:0%;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2 id="chart-card-title">活動推移グラフ（歩数 & 花植え数）</h2>
+                <div class="chart-container">
+                    <canvas id="activity-chart"></canvas>
+                </div>
+            </div>
+
             <div class="card">
                 <h2>ルールベース分析コメント</h2>
                 <div class="analysis-box" id="dashboard-comment">データを読み込み中です...</div>
@@ -239,16 +409,31 @@
                         <div class="form-group"><label for="input-coins">コイン獲得</label><input type="number" id="input-coins" min="0" value="0"></div>
                         <div class="form-group"><label for="input-mushrooms">キノコ討伐数</label><input type="number" id="input-mushrooms" min="0" value="0"></div>
                         <div class="form-group">
-                            <label for="input-petals">花びら使用量</label>
+                            <label for="input-petals">花びら使用量（枚）</label>
                             <input type="number" id="input-petals" min="0" value="0">
-                            <label class="checkbox-label"><input type="checkbox" id="input-auto-petals"> 花びら自動計算モード</label>
+                            <label class="checkbox-label"><input type="checkbox" id="input-auto-petals"> 花びら精密自動計算モード</label>
                             <div id="calc-settings-box" class="calc-settings" style="display:none;">
-                                <label for="select-calc-mode">自動計算の基準（花植え数に対する比率）</label>
-                                <select id="select-calc-mode">
-                                    <option value="equal">花植え数と同数 (1:1)</option>
-                                    <option value="half">花植え数の半分 (0.5倍)</option>
-                                    <option value="double">花植え数の2倍 (2倍)</option>
+                                <label for="select-calc-mode" style="font-size:0.8rem; color:var(--text-main);">計算アルゴリズム</label>
+                                <select id="select-calc-mode" style="padding:0.5rem; font-size:0.88rem; margin-top:0.25rem;">
+                                    <option value="custom">【カスタム数値】自分の好きなレートを指定 (☁同期)</option>
+                                    <option value="learned">【自動学習】過去の実績平均から算出</option>
+                                    <option value="preset_25">満員隊列・最適歩き (25本 / 枚)</option>
+                                    <option value="preset_18">通常歩き・信号あり (18本 / 枚)</option>
+                                    <option value="preset_12">少なめ隊列・ゆっくり (12本 / 枚)</option>
+                                    <option value="preset_8">自転車・高速移動 (8本 / 枚)</option>
+                                    <option value="preset_1">同数カウント (1本 / 枚)</option>
                                 </select>
+
+                                <div id="custom-rate-box" class="custom-rate-row">
+                                    <span style="font-size:0.82rem; color:var(--text-main);">花びら1枚あたり</span>
+                                    <input type="number" id="input-custom-rate" min="0.1" max="500" step="0.1" value="20.0">
+                                    <span style="font-size:0.82rem; color:var(--text-main);">本</span>
+                                    <button type="button" class="btn btn-secondary btn-sm" id="btn-save-rate" style="margin-left:auto;">レート保存</button>
+                                </div>
+
+                                <div class="learned-info" id="learned-efficiency-info">
+                                    現在の計算レート: 1枚あたり 20.0 本
+                                </div>
                             </div>
                         </div>
                         <div class="btn-group">
@@ -262,7 +447,7 @@
 
         <section id="analytics" class="view-section">
             <div class="card">
-                <h2>活動詳細分析</h2>
+                <h2>活動詳細分析（全期間）</h2>
                 <div id="analytics-content">記録データがありません。</div>
             </div>
         </section>
@@ -284,7 +469,7 @@
         <section id="data" class="view-section">
             <div class="card">
                 <h2>クラウド手動同期</h2>
-                <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:1rem;">通常は自動同期されますが、最新データを手動で再取得したい場合に使用します。</p>
+                <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:1rem;">記録データと目標・レート設定をSupabaseから再取得します。</p>
                 <button type="button" class="btn" id="btn-force-sync">Supabaseから最新データを再取得</button>
             </div>
             <div class="card">
@@ -294,7 +479,7 @@
             </div>
             <div class="card">
                 <h2>JSONバックアップ・復元（一括アップロード対応）</h2>
-                <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:1rem;">v1.0.0のJSONファイルをインポートすると、そのままSupabaseクラウドへ一括アップロードされます。</p>
+                <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:1rem;">JSONファイルをインポートすると、そのままSupabaseクラウドへ一括アップロードされます。</p>
                 <div class="btn-group">
                     <button type="button" class="btn btn-secondary" id="btn-export-json">JSONエクスポート</button>
                     <label class="btn btn-secondary" style="display:inline-block; margin:0; cursor:pointer;">JSONインポート<input type="file" id="input-import-json" accept=".json" style="display:none;"></label>
@@ -313,11 +498,23 @@
         const SUPABASE_ANON_KEY = 'sb_publishable_STYperrAd1D54p0z-Vo_mg_OWHfqmuT';
 
         const STORAGE_KEY = 'chan_bloom_records_v051';
+        const SETTINGS_KEY = 'chan_bloom_settings_v220';
+
         let supabaseClient = null;
         let records = {};
         let currentYear = new Date().getFullYear();
         let currentMonth = new Date().getMonth();
         let selectedDateStr = formatDateStr(new Date());
+        let activePeriod = 'this_month';
+        let activityChart = null;
+
+        let appSettings = {
+            goalDailySteps: 10000,
+            goalMonthlyFlowers: 30000,
+            autoPetals: false,
+            calcMode: 'custom',
+            customRate: 20.0
+        };
 
         document.addEventListener('DOMContentLoaded', async () => {
             try {
@@ -325,17 +522,48 @@
             } catch (e) {
                 showErrorBanner('Supabaseライブラリの読み込みに失敗しました: ' + e.message);
             }
+            loadLocalSettings();
+            applySettingsToUI();
             setupEventListeners();
             loadLocalCache();
             refreshAllViews();
             setSelectedDate(selectedDateStr);
-            await syncFromSupabase();
+            await syncAllFromSupabase();
         });
+
+        function loadLocalSettings() {
+            const saved = localStorage.getItem(SETTINGS_KEY);
+            if (saved) {
+                try {
+                    appSettings = { ...appSettings, ...JSON.parse(saved) };
+                } catch (e) {}
+            }
+        }
+
+        function saveLocalSettings() {
+            localStorage.setItem(SETTINGS_KEY, JSON.stringify(appSettings));
+        }
+
+        function applySettingsToUI() {
+            document.getElementById('input-goal-steps').value = appSettings.goalDailySteps;
+            document.getElementById('input-goal-flowers').value = appSettings.goalMonthlyFlowers;
+            document.getElementById('input-auto-petals').checked = appSettings.autoPetals;
+            document.getElementById('select-calc-mode').value = appSettings.calcMode;
+            document.getElementById('input-custom-rate').value = appSettings.customRate;
+
+            const petalsInput = document.getElementById('input-petals');
+            const calcSettingsBox = document.getElementById('calc-settings-box');
+            const customRateBox = document.getElementById('custom-rate-box');
+
+            petalsInput.disabled = appSettings.autoPetals;
+            calcSettingsBox.style.display = appSettings.autoPetals ? 'block' : 'none';
+            customRateBox.style.display = appSettings.calcMode === 'custom' ? 'flex' : 'none';
+        }
 
         function showErrorBanner(msg) {
             const banner = document.getElementById('error-banner');
             banner.style.display = 'block';
-            banner.innerHTML = '<strong>⚠ クラウド同期のエラー詳細:</strong><br>' + msg;
+            banner.innerHTML = '<strong>⚠ エラー詳細:</strong><br>' + msg;
         }
 
         function hideErrorBanner() {
@@ -350,14 +578,15 @@
             el.textContent = text;
         }
 
-        async function syncFromSupabase() {
+        async function syncAllFromSupabase() {
             if (!supabaseClient) return;
             updateSyncStatus('syncing', '↻ クラウド同期中...');
             try {
-                const { data, error } = await supabaseClient.from('bloom_records').select('*');
-                if (error) throw error;
+                const { data: recData, error: recErr } = await supabaseClient.from('bloom_records').select('*');
+                if (recErr) throw recErr;
+
                 const cloudRecords = {};
-                data.forEach(row => {
+                recData.forEach(row => {
                     cloudRecords[row.date] = {
                         steps: Number(row.steps) || 0,
                         flowers: Number(row.flowers) || 0,
@@ -368,6 +597,22 @@
                 });
                 records = cloudRecords;
                 saveLocalCache();
+
+                const { data: setData, error: setErr } = await supabaseClient
+                    .from('bloom_settings')
+                    .select('*')
+                    .eq('id', 'default')
+                    .maybeSingle();
+
+                if (!setErr && setData) {
+                    appSettings.goalDailySteps = Number(setData.goal_daily_steps) || 10000;
+                    appSettings.goalMonthlyFlowers = Number(setData.goal_monthly_flowers) || 30000;
+                    appSettings.calcMode = setData.calc_mode || 'custom';
+                    appSettings.customRate = Number(setData.custom_rate) || 20.0;
+                    saveLocalSettings();
+                    applySettingsToUI();
+                }
+
                 refreshAllViews();
                 setSelectedDate(selectedDateStr);
                 hideErrorBanner();
@@ -375,7 +620,29 @@
             } catch (err) {
                 console.error(err);
                 updateSyncStatus('error', '● 同期エラー');
-                showErrorBanner((err.message || JSON.stringify(err)) + ' （※SupabaseのTable Editorで bloom_records テーブルの RLS が無効になっているか確認してください）');
+                showErrorBanner(err.message || JSON.stringify(err));
+            }
+        }
+
+        async function saveSettingsToSupabase() {
+            saveLocalSettings();
+            if (!supabaseClient) return;
+            updateSyncStatus('syncing', '↻ 設定を同期中...');
+            try {
+                const { error } = await supabaseClient.from('bloom_settings').upsert({
+                    id: 'default',
+                    goal_daily_steps: appSettings.goalDailySteps,
+                    goal_monthly_flowers: appSettings.goalMonthlyFlowers,
+                    calc_mode: appSettings.calcMode,
+                    custom_rate: appSettings.customRate
+                }, { onConflict: 'id' });
+
+                if (error) throw error;
+                hideErrorBanner();
+                updateSyncStatus('ok', '● 設定をクラウド保存完了');
+            } catch (err) {
+                updateSyncStatus('error', '● 設定保存エラー');
+                showErrorBanner('設定のクラウド保存に失敗しました（Supabaseで bloom_settings テーブルを作成済みか確認してください）: ' + (err.message || JSON.stringify(err)));
             }
         }
 
@@ -395,8 +662,7 @@
                 hideErrorBanner();
                 updateSyncStatus('ok', '● クラウド保存完了');
             } catch (err) {
-                console.error(err);
-                updateSyncStatus('error', '● クラウド保存失敗');
+                updateSyncStatus('error', '● 保存エラー');
                 showErrorBanner('保存エラー: ' + (err.message || JSON.stringify(err)));
             }
         }
@@ -419,9 +685,32 @@
             document.querySelectorAll('.nav-btn').forEach(btn => {
                 btn.addEventListener('click', () => switchTab(btn.getAttribute('data-target')));
             });
+
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    activePeriod = btn.getAttribute('data-period');
+                    updateDashboard();
+                });
+            });
+
+            document.getElementById('btn-toggle-goal-edit').addEventListener('click', () => {
+                const box = document.getElementById('goal-edit-box');
+                box.style.display = box.style.display === 'none' ? 'block' : 'none';
+            });
+            document.getElementById('btn-save-goals').addEventListener('click', async () => {
+                appSettings.goalDailySteps = Math.max(100, parseInt(document.getElementById('input-goal-steps').value, 10) || 10000);
+                appSettings.goalMonthlyFlowers = Math.max(100, parseInt(document.getElementById('input-goal-flowers').value, 10) || 30000);
+                document.getElementById('goal-edit-box').style.display = 'none';
+                updateDashboard();
+                await saveSettingsToSupabase();
+            });
+
             document.getElementById('btn-prev-month').addEventListener('click', () => changeMonth(-1));
             document.getElementById('btn-next-month').addEventListener('click', () => changeMonth(1));
             document.getElementById('btn-select-today').addEventListener('click', selectToday);
+
             document.getElementById('input-date').addEventListener('change', (e) => {
                 if (e.target.value) setSelectedDate(e.target.value);
             });
@@ -430,32 +719,112 @@
 
             const autoCheckbox = document.getElementById('input-auto-petals');
             const calcSettingsBox = document.getElementById('calc-settings-box');
+            const customRateBox = document.getElementById('custom-rate-box');
             const flowersInput = document.getElementById('input-flowers');
             const petalsInput = document.getElementById('input-petals');
             const calcModeSelect = document.getElementById('select-calc-mode');
+            const customRateInput = document.getElementById('input-custom-rate');
 
             autoCheckbox.addEventListener('change', () => {
+                appSettings.autoPetals = autoCheckbox.checked;
+                saveLocalSettings();
                 petalsInput.disabled = autoCheckbox.checked;
                 calcSettingsBox.style.display = autoCheckbox.checked ? 'block' : 'none';
                 if (autoCheckbox.checked) updateAutoPetals();
             });
-            flowersInput.addEventListener('input', () => { if (autoCheckbox.checked) updateAutoPetals(); });
-            calcModeSelect.addEventListener('change', () => { if (autoCheckbox.checked) updateAutoPetals(); });
 
-            document.getElementById('btn-force-sync').addEventListener('click', syncFromSupabase);
+            flowersInput.addEventListener('input', () => {
+                if (autoCheckbox.checked) updateAutoPetals();
+            });
+
+            calcModeSelect.addEventListener('change', async () => {
+                appSettings.calcMode = calcModeSelect.value;
+                customRateBox.style.display = appSettings.calcMode === 'custom' ? 'flex' : 'none';
+                if (autoCheckbox.checked) updateAutoPetals();
+                await saveSettingsToSupabase();
+            });
+
+            customRateInput.addEventListener('input', () => {
+                const val = parseFloat(customRateInput.value);
+                if (val > 0) {
+                    appSettings.customRate = val;
+                    if (autoCheckbox.checked) updateAutoPetals();
+                }
+            });
+
+            document.getElementById('btn-save-rate').addEventListener('click', async () => {
+                const val = parseFloat(customRateInput.value);
+                if (!val || val <= 0) {
+                    alert('0.1以上の数値を入力してください。');
+                    return;
+                }
+                appSettings.customRate = val;
+                if (autoCheckbox.checked) updateAutoPetals();
+                await saveSettingsToSupabase();
+            });
+
+            document.getElementById('btn-force-sync').addEventListener('click', syncAllFromSupabase);
             document.getElementById('btn-copy-sheet').addEventListener('click', copyForSpreadsheet);
             document.getElementById('btn-export-json').addEventListener('click', exportJSON);
             document.getElementById('input-import-json').addEventListener('change', importJSON);
             document.getElementById('btn-clear-all').addEventListener('click', clearAllData);
         }
 
+        function calculateLearnedFlowersPerPetal() {
+            let validFlowers = 0;
+            let validPetals = 0;
+            let sampleDays = 0;
+
+            Object.keys(records).forEach(d => {
+                const r = records[d];
+                if ((r.flowers || 0) > 0 && (r.petals || 0) > 0) {
+                    validFlowers += r.flowers;
+                    validPetals += r.petals;
+                    sampleDays++;
+                }
+            });
+
+            if (sampleDays === 0 || validPetals === 0) {
+                return { rate: 20.0, samples: 0 };
+            }
+            return {
+                rate: validFlowers / validPetals,
+                samples: sampleDays
+            };
+        }
+
         function updateAutoPetals() {
             const flowers = parseInt(document.getElementById('input-flowers').value, 10) || 0;
             const mode = document.getElementById('select-calc-mode').value;
-            let calculated = flowers;
-            if (mode === 'half') calculated = Math.round(flowers * 0.5);
-            else if (mode === 'double') calculated = flowers * 2;
-            document.getElementById('input-petals').value = calculated;
+            const infoEl = document.getElementById('learned-efficiency-info');
+
+            let flowersPerPetal = 20.0;
+
+            if (mode === 'custom') {
+                flowersPerPetal = parseFloat(document.getElementById('input-custom-rate').value) || 20.0;
+                infoEl.textContent = `カスタム設定レート: 花びら1枚あたり ${flowersPerPetal} 本（花植え数 ÷ ${flowersPerPetal}）`;
+            } else if (mode === 'learned') {
+                const learned = calculateLearnedFlowersPerPetal();
+                flowersPerPetal = learned.rate;
+                if (learned.samples > 0) {
+                    infoEl.textContent = `学習レート: 1枚あたり ${flowersPerPetal.toFixed(1)} 本（過去 ${learned.samples} 日分の実績から自動算出）`;
+                } else {
+                    infoEl.textContent = `学習データ蓄積中: 標準レート（1枚あたり 20.0 本）で仮計算しています`;
+                }
+            } else {
+                const presetMap = {
+                    'preset_25': 25,
+                    'preset_18': 18,
+                    'preset_12': 12,
+                    'preset_8': 8,
+                    'preset_1': 1
+                };
+                flowersPerPetal = presetMap[mode] || 20;
+                infoEl.textContent = `プリセットレート: 1枚あたり ${flowersPerPetal} 本（花植え数 ÷ ${flowersPerPetal}）`;
+            }
+
+            const calculatedPetals = flowers > 0 ? Math.max(1, Math.round(flowers / flowersPerPetal)) : 0;
+            document.getElementById('input-petals').value = calculatedPetals;
         }
 
         function switchTab(tabId) {
@@ -480,6 +849,9 @@
             updateDashboard();
             updateAnalytics();
             updateHistoryTable();
+            if (document.getElementById('input-auto-petals').checked) {
+                updateAutoPetals();
+            }
         }
 
         function formatDateStr(date) {
@@ -558,8 +930,30 @@
             await upsertToSupabase(dateStr, recordObj);
         }
 
+        function getFilteredKeys() {
+            const now = new Date();
+            const thisYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+            const lastDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+            const lastYm = `${lastDate.getFullYear()}-${String(lastDate.getMonth() + 1).padStart(2, '0')}`;
+
+            const allKeys = Object.keys(records).sort();
+            if (activePeriod === 'this_month') {
+                return allKeys.filter(k => k.startsWith(thisYm));
+            } else if (activePeriod === 'last_month') {
+                return allKeys.filter(k => k.startsWith(lastYm));
+            }
+            return allKeys;
+        }
+
         function updateDashboard() {
-            const keys = Object.keys(records);
+            const now = new Date();
+            const todayStr = formatDateStr(now);
+            const thisYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+            const periodNames = { this_month: `今月 (${thisYm})`, last_month: '先月', all: '全期間累計' };
+            document.getElementById('period-label').textContent = periodNames[activePeriod];
+
+            const keys = getFilteredKeys();
             let tSteps = 0, tFlowers = 0, tCoins = 0, tMush = 0;
             keys.forEach(k => {
                 tSteps += records[k].steps || 0;
@@ -567,40 +961,135 @@
                 tCoins += records[k].coins || 0;
                 tMush += records[k].mushrooms || 0;
             });
+
             document.getElementById('stat-total-steps').textContent = tSteps.toLocaleString();
             document.getElementById('stat-total-flowers').textContent = tFlowers.toLocaleString();
             document.getElementById('stat-total-coins').textContent = tCoins.toLocaleString();
             document.getElementById('stat-total-mushrooms').textContent = tMush.toLocaleString();
 
+            const todaySteps = records[todayStr] ? (records[todayStr].steps || 0) : 0;
+            const stepsPct = Math.min(100, Math.round((todaySteps / appSettings.goalDailySteps) * 100));
+            document.getElementById('goal-today-steps-text').textContent = `${todaySteps.toLocaleString()} / ${appSettings.goalDailySteps.toLocaleString()} 歩`;
+            document.getElementById('goal-today-steps-pct').textContent = `${stepsPct}%`;
+            document.getElementById('goal-today-steps-bar').style.width = `${stepsPct}%`;
+
+            let thisMonthFlowers = 0;
+            Object.keys(records).forEach(k => {
+                if (k.startsWith(thisYm)) thisMonthFlowers += (records[k].flowers || 0);
+            });
+            const flowersPct = Math.min(100, Math.round((thisMonthFlowers / appSettings.goalMonthlyFlowers) * 100));
+            document.getElementById('goal-month-flowers-text').textContent = `${thisMonthFlowers.toLocaleString()} / ${appSettings.goalMonthlyFlowers.toLocaleString()} 本`;
+            document.getElementById('goal-month-flowers-pct').textContent = `${flowersPct}%`;
+            document.getElementById('goal-month-flowers-bar').style.width = `${flowersPct}%`;
+
+            renderActivityChart(keys);
+
             const commentEl = document.getElementById('dashboard-comment');
             if (keys.length === 0) {
-                commentEl.textContent = 'データが蓄積されると、ここに活動傾向やアドバイスが表示されます。';
+                commentEl.textContent = '選択された期間のデータがまだありません。記録を入力するとグラフと分析が表示されます。';
                 return;
             }
             const avgSteps = Math.round(tSteps / keys.length);
             const avgFlowers = Math.round(tFlowers / keys.length);
-            let msg = `現在 ${keys.length} 日分のデータがクラウドに同期されています。1日平均 ${avgSteps.toLocaleString()} 歩・${avgFlowers.toLocaleString()} 本の花植えを記録しています。`;
-            msg += avgSteps >= 10000 ? ' 毎日1万歩ペースの素晴らしい活動量です！' : ' 安定したペースです。次は1日1万歩を目指してみましょう！';
+            const learned = calculateLearnedFlowersPerPetal();
+            let msg = `【${periodNames[activePeriod]}】${keys.length}日分の記録を分析中。1日平均 ${avgSteps.toLocaleString()} 歩・花植え ${avgFlowers.toLocaleString()} 本です。`;
+            if (learned.samples > 0) {
+                msg += ` あなたの花植え効率は花びら1枚あたり平均 ${learned.rate.toFixed(1)} 本です。`;
+            }
             commentEl.textContent = msg;
+        }
+
+        function renderActivityChart(keys) {
+            const ctx = document.getElementById('activity-chart').getContext('2d');
+            const displayKeys = activePeriod === 'all' ? keys.slice(-30) : keys;
+            document.getElementById('chart-card-title').textContent =
+                activePeriod === 'all' ? '活動推移グラフ（直近30日間の歩数 & 花植え数）' : '活動推移グラフ（歩数 & 花植え数）';
+
+            const labels = displayKeys.map(d => d.slice(5));
+            const stepsData = displayKeys.map(d => records[d].steps || 0);
+            const flowersData = displayKeys.map(d => records[d].flowers || 0);
+
+            if (activityChart) {
+                activityChart.destroy();
+            }
+
+            activityChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: '歩数',
+                            data: stepsData,
+                            backgroundColor: 'rgba(0, 240, 255, 0.35)',
+                            borderColor: '#00f0ff',
+                            borderWidth: 1,
+                            yAxisID: 'y',
+                            order: 2
+                        },
+                        {
+                            label: '花植え数',
+                            data: flowersData,
+                            type: 'line',
+                            borderColor: '#00ff99',
+                            backgroundColor: 'rgba(0, 255, 153, 0.2)',
+                            borderWidth: 2,
+                            pointRadius: 3,
+                            pointBackgroundColor: '#00ff99',
+                            tension: 0.25,
+                            yAxisID: 'y1',
+                            order: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { labels: { color: '#e2e8f0' } }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: '#94a3b8' },
+                            grid: { color: 'rgba(31, 49, 82, 0.4)' }
+                        },
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            title: { display: true, text: '歩数', color: '#00f0ff' },
+                            ticks: { color: '#00f0ff' },
+                            grid: { color: 'rgba(31, 49, 82, 0.4)' }
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            title: { display: true, text: '花植え数', color: '#00ff99' },
+                            ticks: { color: '#00ff99' },
+                            grid: { drawOnChartArea: false }
+                        }
+                    }
+                }
+            });
         }
 
         function updateAnalytics() {
             const container = document.getElementById('analytics-content');
             const keys = Object.keys(records).sort();
             if (keys.length === 0) { container.innerHTML = '記録データがありません。'; return; }
-            let maxS = 0, maxSD = '-', maxF = 0, maxFD = '-', tPetals = 0, tFlowers = 0;
+            let maxS = 0, maxSD = '-', maxF = 0, maxFD = '-';
             keys.forEach(d => {
                 const r = records[d];
                 if ((r.steps || 0) > maxS) { maxS = r.steps; maxSD = d; }
                 if ((r.flowers || 0) > maxF) { maxF = r.flowers; maxFD = d; }
-                tPetals += r.petals || 0;
-                tFlowers += r.flowers || 0;
             });
-            const eff = tPetals > 0 ? (tFlowers / tPetals).toFixed(2) : '0.00';
+            const learned = calculateLearnedFlowersPerPetal();
             container.innerHTML = `<div class="stats-grid">
                 <div class="stat-box"><div class="stat-label">自己ベスト歩数 (${maxSD})</div><div class="stat-value">${maxS.toLocaleString()} 歩</div></div>
                 <div class="stat-box green"><div class="stat-label">自己ベスト花植え (${maxFD})</div><div class="stat-value">${maxF.toLocaleString()} 本</div></div>
-                <div class="stat-box"><div class="stat-label">花びら1枚あたりの効率</div><div class="stat-value">${eff} 本/枚</div></div>
+                <div class="stat-box"><div class="stat-label">学習済み花植え効率 (${learned.samples}日分)</div><div class="stat-value">${learned.rate.toFixed(1)} 本/枚</div></div>
             </div>`;
         }
 
